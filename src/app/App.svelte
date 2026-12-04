@@ -28,7 +28,7 @@
     workspacePut,
     type AppInfo,
   } from "./core";
-  import { LINKS } from "./links";
+  import { inWebOS, LINKS } from "./links";
   import { sessionHistory } from "../stores/history";
   import { keymap } from "../stores/keymap";
   import { bindKeymap } from "../keymap/dispatch";
@@ -3913,12 +3913,6 @@
       actions.register({ id: "edit.keyboard-shortcuts", run: () => void (shortcutsOpen = true) }),
       actions.register({ id: "edit.settings", run: () => openSettings() }),
       actions.register({ id: "help.shortcuts", run: () => void (shortcutsOpen = true) }),
-      actions.register({ id: "help.website", run: () => openLink(LINKS.website) }),
-      actions.register({ id: "help.book", run: () => openLink(LINKS.book) }),
-      actions.register({ id: "help.discord", run: () => openLink(LINKS.discord) }),
-      actions.register({ id: "help.update", run: () => void checkUpdate(true) }),
-      actions.register({ id: "help.github", run: () => openLink(LINKS.github) }),
-      actions.register({ id: "help.report", run: () => openLink(LINKS.report) }),
       actions.register({
         id: "help.bug-info",
         run: async () => {
@@ -5291,10 +5285,20 @@
         }),
       );
     }
-    const pluginsUrl = LINKS.plugins;
-    if (pluginsUrl) offs.push(actions.register({ id: "help.plugins", run: () => openLink(pluginsUrl) }));
-    const supportUrl = LINKS.support;
-    if (supportUrl) offs.push(actions.register({ id: "help.support", run: () => openLink(supportUrl) }));
+    if (!inWebOS) {
+      offs.push(
+        actions.register({ id: "help.website", run: () => openLink(LINKS.website) }),
+        actions.register({ id: "help.book", run: () => openLink(LINKS.book) }),
+        actions.register({ id: "help.discord", run: () => openLink(LINKS.discord) }),
+        actions.register({ id: "help.update", run: () => void checkUpdate(true) }),
+        actions.register({ id: "help.github", run: () => openLink(LINKS.github) }),
+        actions.register({ id: "help.report", run: () => openLink(LINKS.report) }),
+      );
+      const pluginsUrl = LINKS.plugins;
+      if (pluginsUrl) offs.push(actions.register({ id: "help.plugins", run: () => openLink(pluginsUrl) }));
+      const supportUrl = LINKS.support;
+      if (supportUrl) offs.push(actions.register({ id: "help.support", run: () => openLink(supportUrl) }));
+    }
     // Shows the 3D Space panel (without closing it when already open).
     offs.push(
       actions.register({
@@ -5390,7 +5394,7 @@
         offs.push(startMetronome());
         // The weekly update check is off unless turned on in Settings > Privacy.
         const c = settings.current;
-        if (updateDue(c.updateCheck, c.lastUpdateCheck, Date.now()) && !transport.current.playing) void checkUpdate(false);
+        if (!inWebOS && updateDue(c.updateCheck, c.lastUpdateCheck, Date.now()) && !transport.current.playing) void checkUpdate(false);
         // Settings changed outside the Settings window (a view's right-click colors) are kept too.
         let lastSettings = JSON.stringify(settings.current);
         offs.push(

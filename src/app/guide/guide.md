@@ -119,9 +119,6 @@ Keyboard shortcuts are listed in Help > Keyboard Shortcuts, and you can change t
 
 ## When something goes wrong
 
-- **Help > Report a Problem** opens the issue page on GitHub.
 - **Help > Copy Bug Report Details** copies the version, your system, which editor is showing, the plug-ins in use and the last errors. Paste it into your report. Your user name is hidden, and nothing is sent anywhere by the program itself.
 - If a plug-in misbehaves, remove it from the chain, or save, restart and try again without it.
 - If the program closed unexpectedly, it offers to recover your unsaved work the next time it starts.
-
-Help > Altered Audio Editor Github has the source code. Help > Support Altered Audio Editor shows ways to support the project.

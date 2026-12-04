@@ -9,6 +9,7 @@
  * reason in `pending`. Shortcuts come from the keymap, not from here.
  */
 
+import { inWebOS } from "../links";
 import { PANELS } from "../docking/registry";
 
 export type MenuItem =
@@ -61,6 +62,30 @@ const P3 = "Arrives with editing (P3).";
 const P5 = "Arrives with effects (P5).";
 const P7 = "Arrives with podcast publishing (P7).";
 const LATER = "Not built yet.";
+
+/** Commands available in the local guide and in the standalone editor. */
+export function helpItems(workspace: boolean): MenuItem[] {
+  return [
+    item("help.guide", "User Guide"),
+    item("help.shortcuts", "Keyboard Shortcuts"),
+    sep,
+    ...(workspace ? [] : [
+      item("help.website", "The GCRN Website"),
+      item("help.plugins", "GCRN Plugins"),
+      item("help.discord", "GCRN Community on Discord"),
+      sep,
+      item("help.book", "Altered Audio: Podcasting Demystified Book"),
+      item("help.support", "Support Altered Audio Editor..."),
+      sep,
+      item("help.update", "Check for Updates..."),
+      item("help.github", "Altered Audio Editor Github"),
+      item("help.report", "Report a Problem..."),
+    ]),
+    item("help.bug-info", "Copy Bug Report Details"),
+    sep,
+    item("help.about", "About Altered Audio Editor"),
+  ];
+}
 
 /** Open Recent slots. Unused slots are hidden. */
 export const RECENT_SLOTS = 10;
@@ -554,24 +579,7 @@ export const MENUS: readonly Menu[] = [
   {
     label: "Help",
     mnemonic: "H",
-    items: [
-      item("help.guide", "User Guide"),
-      item("help.shortcuts", "Keyboard Shortcuts"),
-      sep,
-      item("help.website", "The GCRN Website"),
-      item("help.plugins", "GCRN Plugins"),
-      item("help.discord", "GCRN Community on Discord"),
-      sep,
-      item("help.book", "Altered Audio: Podcasting Demystified Book"),
-      item("help.support", "Support Altered Audio Editor..."),
-      sep,
-      item("help.update", "Check for Updates..."),
-      item("help.github", "Altered Audio Editor Github"),
-      item("help.report", "Report a Problem..."),
-      item("help.bug-info", "Copy Bug Report Details"),
-      sep,
-      item("help.about", "About Altered Audio Editor"),
-    ],
+    items: helpItems(inWebOS),
   },
 ];
 

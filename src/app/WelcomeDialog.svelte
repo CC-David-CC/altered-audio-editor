@@ -6,13 +6,14 @@
   Shown once, the first time the program runs.
 -->
 <script lang="ts">
+  import { inWebOS } from "./links";
+
   interface Props {
     onGuide: () => void;
     onClose: () => void;
   }
 
   const { onGuide, onClose }: Props = $props();
-  const inWebOS = Boolean((window.frameElement as (HTMLIFrameElement & { retakeFiles?: unknown }) | null)?.retakeFiles);
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && onClose()} />

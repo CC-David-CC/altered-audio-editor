@@ -2,6 +2,10 @@
 // Copyright (c) The GeekCast Radio Network, LLC.
 // This file is part of Altered Audio Editor.
 
+/** The Files bridge is installed before the WebOS editor iframe starts. */
+export const inWebOS = typeof window !== "undefined" &&
+  Boolean((window.frameElement as (HTMLIFrameElement & { retakeFiles?: unknown }) | null)?.retakeFiles);
+
 /**
  * Web links shown in the Help menu. A null link shows its menu item
  * disabled until the page exists. The core only opens https links on

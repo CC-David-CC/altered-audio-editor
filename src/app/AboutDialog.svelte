@@ -6,6 +6,7 @@
   Help > About.
 -->
 <script lang="ts">
+  import { inWebOS } from "./links";
   import logo from "../../apps/altered-web/logo.svg";
 
   interface Props {
@@ -27,8 +28,12 @@
     <p>Based on Altered Audio Editor by The GeekCast Radio Network, built for the browser by Playground.</p>
     <p>A free, open-source multitrack audio editor for podcasters and voiceover.</p>
     <p class="privacy">
-      No account, no sign-in, no telemetry, no tracking. The app goes online only when you pick Help > Check for Updates or a link
-      in the Help menu, or if you turn on the weekly update check (off by default). Your audio and sessions stay on your computer.
+      {#if inWebOS}
+        Retake opens and saves audio and sessions in your WebOS Files workspace.
+      {:else}
+        No account, no sign-in, no telemetry, no tracking. The app goes online only when you pick Help > Check for Updates or a link
+        in the Help menu, or if you turn on the weekly update check (off by default). Your audio and sessions stay on your computer.
+      {/if}
     </p>
     <p>Copyright (c) The GeekCast Radio Network, LLC.</p>
     <p class="fine">

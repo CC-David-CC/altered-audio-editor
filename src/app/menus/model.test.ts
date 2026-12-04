@@ -3,7 +3,7 @@
 // This file is part of Altered Audio Editor.
 
 import { describe, expect, it } from "vitest";
-import { MENUS, commandList, menuActionIds, type MenuItem } from "./model";
+import { MENUS, commandList, helpItems, menuActionIds, type MenuItem } from "./model";
 
 function allItems(items: readonly MenuItem[]): MenuItem[] {
   return items.flatMap((it) =>
@@ -12,6 +12,14 @@ function allItems(items: readonly MenuItem[]): MenuItem[] {
 }
 
 describe("menu model", () => {
+  it("keeps local help, shortcuts and diagnostics in the WebOS menu and shortcut list", () => {
+    const menu = { label: "Help", mnemonic: "H", items: helpItems(true) };
+    expect(commandList([menu]).map(command => command.id)).toEqual([
+      "help.guide", "help.shortcuts", "help.bug-info", "help.about",
+    ]);
+    expect(menu.items.map(entry => entry.kind)).toEqual(["item", "item", "sep", "item", "sep", "item"]);
+  });
+
   it("has a mnemonic letter in every menu label, all different", () => {
     const letters = MENUS.map((m) => m.mnemonic.toLowerCase());
     expect(new Set(letters).size).toBe(letters.length);
