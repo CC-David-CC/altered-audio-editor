@@ -429,10 +429,12 @@
     const ops: Op[] = [];
     const known = new Set(doc.media.map((m) => m.id));
     const clipIds: string[] = [];
+    let firstTrack: string | undefined;
     const start = Math.max(0, Math.round(at));
     for (const [i, it] of items.entries()) {
       const info = it!.info!;
       const track = uuid();
+      firstTrack ??= track;
       ops.push({ op: "add_track", id: track, name: trackNameFromFile(it!.name), stereo: info.channels > 1, index: doc.tracks.length + i });
       if (!known.has(it!.id)) {
         known.add(it!.id);
@@ -446,7 +448,8 @@
       ops.push({ op: "add_clips", track_id: track, clips: [{ id, name: stem(it!.name), media_id: it!.id, start, source_in: 0, source_out: info.length }] });
     }
     await session.edit(items.length === 1 ? "Insert File as Track" : `Insert ${items.length} Files as Tracks`, { op: "batch", ops }, sessionHistory);
-    editor.selectClips(clipIds);
+    // The editor reveals the selected track when its row is rendered.
+    editor.selectClips(clipIds, firstTrack);
     editor.setMode("multitrack");
     dock.show("editor");
     // A fresh session shows the whole recording.
