@@ -138,7 +138,13 @@
     return from;
   }
 
+  function modalOpen(): boolean {
+    return document.querySelector('[aria-modal="true"]') !== null;
+  }
+
   function open(i: number, focusFirst = false) {
+    // Enter on a focused button can still fire its default click during a modal.
+    if (modalOpen()) return;
     menuQuery = "";
     resultActive = -1;
     openMenu = i;
@@ -163,7 +169,7 @@
   }
 
   function activate(it: MenuItem | undefined, index: number, inSub: boolean) {
-    if (!it || it.kind === "sep") return;
+    if (!it || it.kind === "sep" || modalOpen()) return;
     if (it.kind === "popup") {
       openPopup(it, root.querySelector(`[data-popup="${it.id}"]`));
       return;
@@ -182,7 +188,10 @@
 
   function onKey(e: KeyboardEvent) {
     // A dialog owns the keyboard while it is open.
-    if (document.querySelector('[aria-modal="true"]')) return;
+    if (modalOpen()) {
+      if (openMenu !== null) close();
+      return;
+    }
     if (e.target instanceof HTMLInputElement && e.target.dataset.menuSearch !== undefined) {
       // In the search box: typing goes into it; the arrows, Enter and Escape work the results.
       if (e.key === "Escape") {
