@@ -3,7 +3,7 @@
 // This file is part of Altered Audio Editor.
 
 import { describe, expect, it } from "vitest";
-import { MIN_SIZE, groupMin, DEFAULT_LAYOUT, PANELS, panelDef, presetById, resolveHome, WORKSPACE_PRESETS, workspaceId } from "./registry";
+import { COMPACT_LAYOUT, compactPlacement, MIN_SIZE, groupMin, DEFAULT_LAYOUT, PANELS, panelDef, presetById, resolveHome, WORKSPACE_PRESETS, workspaceId } from "./registry";
 
 describe("panel registry", () => {
   it("has unique ids", () => {
@@ -37,6 +37,23 @@ describe("panel registry", () => {
     expect(ids).not.toContain("markers");
     expect(ids).not.toContain("history");
     expect(ids).not.toContain("favorites");
+  });
+});
+
+describe("compact WebOS workspace", () => {
+  it("opens the Editor with Files and Mixer available in one tab group", () => {
+    const [editor, ...tabs] = COMPACT_LAYOUT;
+    expect(editor).toEqual({ id: "editor", placement: null });
+    expect(tabs.map(({ id }) => id)).toEqual(["files", "mixer"]);
+    for (const tab of tabs) {
+      expect(tab.inactive).toBe(true);
+      expect(tab.placement).toEqual({ reference: "editor", direction: "within" });
+    }
+  });
+
+  it("opens a new tab within the existing group or starts an empty dock", () => {
+    expect(compactPlacement("files")).toEqual({ reference: "files", direction: "within" });
+    expect(compactPlacement()).toBeNull();
   });
 });
 

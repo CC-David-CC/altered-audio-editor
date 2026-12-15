@@ -26,6 +26,7 @@
   import type { Menu, MenuItem } from "./model";
 
   interface Props {
+    compact?: boolean;
     menus: readonly Menu[];
     actions: ActionRegistry;
     /** Shortcut text shown beside an item, from the keymap. */
@@ -37,7 +38,7 @@
     searches?: Record<string, { placeholder: string; find: (query: string) => readonly ContextItem[] }>;
   }
 
-  const { menus, actions, shortcutFor, onError, popups = {}, searches = {} }: Props = $props();
+  const { compact = false, menus, actions, shortcutFor, onError, popups = {}, searches = {} }: Props = $props();
   /** Text in the open menu's search box, and the highlighted result. */
   let menuQuery = $state("");
   let resultActive = $state(-1);
@@ -150,7 +151,7 @@
   function openPopup(it: Extract<MenuItem, { kind: "popup" }>, rowEl: Element | null) {
     if (!enabled(it) || !rowEl) return;
     const r = rowEl.getBoundingClientRect();
-    popupOpen = { id: it.id, x: r.right, y: r.top - 4, items: popups[it.id]?.().items ?? [] };
+    popupOpen = { id: it.id, x: compact ? r.left : r.right, y: r.top - 4, items: popups[it.id]?.().items ?? [] };
   }
 
   function close() {
@@ -285,6 +286,7 @@
    * would run off the bottom.
    */
   function fit(node: HTMLElement) {
+    if (compact) return;
     const margin = 8;
     const room = window.innerHeight - margin * 2;
     node.style.maxHeight = `${room}px`;
@@ -328,6 +330,7 @@
       data-popup={it.kind === "popup" ? it.id : undefined}
       title={tooltip(it)}
       onpointerenter={(e) => {
+        if (compact && e.pointerType === "touch") return;
         if (popupOpen && !(it.kind === "popup" && popupOpen.id === it.id)) popupOpen = null;
         if (inSub) subActive = index;
         else {
@@ -360,7 +363,7 @@
   {/if}
 {/snippet}
 
-<nav class="menubar" bind:this={root} aria-label="Main menu">
+<nav class="menubar" class:compact bind:this={root} aria-label="Main menu">
   {#each menus as menu, mi (menu.label)}
     <div class="slot">
       <button
@@ -370,7 +373,8 @@
         aria-haspopup="menu"
         aria-expanded={openMenu === mi}
         onclick={() => (openMenu === mi ? close() : open(mi))}
-        onpointerenter={() => {
+        onpointerenter={(e) => {
+          if (compact && e.pointerType === "touch") return;
           if (openMenu !== null && openMenu !== mi) open(mi);
         }}
       >
@@ -441,6 +445,47 @@
 
   .slot {
     position: relative;
+  }
+
+  .menubar.compact {
+    position: relative;
+    width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .compact .slot {
+    position: static;
+  }
+
+  .compact .top {
+    min-height: 32px;
+  }
+
+  .compact .dropdown:not(.sub) {
+    box-sizing: border-box;
+    width: min(100%, 320px);
+    min-width: 0;
+    max-height: 60vh;
+    overflow: auto;
+  }
+
+  .compact .dropdown.sub {
+    position: static;
+    min-width: 0;
+    margin: 0 4px 4px 16px;
+  }
+
+  .compact .row {
+    min-height: 32px;
+    height: auto;
+    white-space: normal;
+  }
+
+  .compact .top:focus-visible,
+  .compact .row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 
   .search {
@@ -529,6 +574,10 @@
     font: inherit;
     text-align: left;
     white-space: nowrap;
+  }
+
+  .compact .shortcut {
+    padding-left: 6px;
   }
 
   .row.active {

@@ -13,11 +13,12 @@
   import { editor, type EditorState, type EditorTool } from "../stores/editor";
 
   interface Props {
+    compact?: boolean;
     actions: ActionRegistry;
     shortcutFor?: (id: string) => string | undefined;
   }
 
-  const { actions, shortcutFor = () => undefined }: Props = $props();
+  const { compact = false, actions, shortcutFor = () => undefined }: Props = $props();
 
   let ed = $state<EditorState>(editor.current());
   $effect(() =>
@@ -50,7 +51,7 @@
   ];
 </script>
 
-<div class="strip" role="toolbar" aria-label="Editor and tools">
+<div class="strip" class:compact role="toolbar" aria-label="Editor and tools">
   <div class="modes" role="radiogroup" aria-label="Editor">
     <button
       type="button"
@@ -176,6 +177,22 @@
     padding: 0 8px;
     border-bottom: 1px solid var(--border);
     background: var(--surface-1);
+  }
+
+  .strip.compact {
+    height: auto;
+    min-height: 30px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 3px 8px;
+  }
+
+  .compact .tools {
+    flex-wrap: wrap;
+  }
+
+  .compact > .sep {
+    display: none;
   }
 
   .modes {

@@ -31,6 +31,8 @@ import { mount, unmount, type Component } from "svelte";
 import { writable, type Readable } from "svelte/store";
 
 import {
+  COMPACT_LAYOUT,
+  compactPlacement,
   DEFAULT_LAYOUT,
   PANELS,
   groupMin,
@@ -90,6 +92,7 @@ export interface DockOptions {
   onError: (message: string) => void;
   /** Delay before saving after the last change. */
   saveDelayMs?: number;
+  compact?: boolean;
 }
 
 export interface WorkspaceState {
@@ -213,15 +216,16 @@ function tabMenu(
   group: DockviewGroupPanel,
   api: DockviewApi,
   dockBack: (group: DockviewGroupPanel) => void,
+  compact: boolean,
 ): ContextMenuItem[] {
   const floating = group.api.location.type === "floating";
   const others = group.panels.filter((p) => p.id !== panel.id);
   const items: ContextMenuItem[] = [
     { label: "Close Panel", action: () => api.removePanel(panel) },
   ];
-  if (floating)
+  if (!compact && floating)
     items.push({ label: "Dock Panel Group", action: () => dockBack(group) });
-  else
+  else if (!compact)
     items.push({
       label: "Undock Panel",
       action: () => api.addFloatingGroup(panel),
@@ -240,7 +244,7 @@ function tabMenu(
       for (const p of [...group.panels]) api.removePanel(p);
     },
   });
-  if (!floating) {
+  if (!compact && !floating) {
     items.push({
       label: "Undock Panel Group",
       action: () => api.addFloatingGroup(group),
@@ -302,7 +306,38 @@ export class DockController {
   /** The workspaces and which one is in use, for the Window menu. */
   readonly workspaces: Readable<WorkspaceState> = this.wsStore;
 
-  constructor(private readonly options: DockOptions) {}
+  private compact: boolean;
+  private wideLayout: SerializedDockview | null = null;
+  private restoreVersion = 0;
+
+  constructor(private readonly options: DockOptions) {
+    this.compact = options.compact ?? false;
+  }
+
+  async setCompact(compact: boolean): Promise<void> {
+    if (compact === this.compact) return;
+    const api = this.api;
+    this.compact = compact;
+    if (!api) return;
+    api.updateOptions({ disableDnd: compact });
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (compact) {
+      if (api.panels.length) {
+        this.wideLayout = api.toJSON();
+        this.buildSteps(COMPACT_LAYOUT);
+      }
+    } else if (this.wideLayout) {
+      const layout = this.wideLayout;
+      this.wideLayout = null;
+      if (this.loadLayout(layout)) this.saveNow();
+      else await this.restore();
+    } else {
+      await this.restore();
+    }
+  }
 
   async attach(element: HTMLElement): Promise<void> {
     const { content } = this.options;
@@ -312,6 +347,7 @@ export class DockController {
       // swallows HTML5 drops while native file drop is on, and native
       // file drop is how files come in from Explorer.
       dndStrategy: "pointer",
+      disableDnd: this.compact,
       createComponent: ({ id, name }): IContentRenderer => {
         const host = document.createElement("div");
         host.className = "aa-panel-body";
@@ -337,7 +373,7 @@ export class DockController {
       defaultTabComponent: "panel-tab",
       createTabComponent: () => panelTab(),
       getTabContextMenuItems: ({ panel, group, api }) =>
-        tabMenu(panel, group, api, (g) => this.dockGroup(g)),
+        tabMenu(panel, group, api, (g) => this.dockGroup(g), this.compact),
     });
     this.api = api;
 
@@ -353,6 +389,7 @@ export class DockController {
 
   dispose(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.restoreVersion++;
     this.api?.dispose();
     this.api = null;
   }
@@ -376,7 +413,8 @@ export class DockController {
       api.removePanel(existing);
       return;
     }
-    this.add(id, resolveHome(id, this.openIds()));
+    const first = api.panels[0]?.id as PanelId | undefined;
+    this.add(id, this.compact ? compactPlacement(first) : resolveHome(id, this.openIds()));
   }
 
   /** Brings a panel to the front, opening it first if needed. */
@@ -421,6 +459,10 @@ export class DockController {
 
   /** Rebuilds the current workspace: a built-in one from its preset, a user one as it was saved. */
   async resetCurrent(): Promise<void> {
+    if (this.compact) {
+      this.buildSteps(COMPACT_LAYOUT);
+      return;
+    }
     const preset = presetById(this.current);
     if (preset) this.buildSteps(preset.steps);
     else if (this.base && this.api) {
@@ -447,6 +489,7 @@ export class DockController {
     this.saveNow();
     this.current =
       presetById(id) || this.custom.some((w) => w.id === id) ? id : "default";
+    this.wideLayout = null;
     this.options.setCurrentId(this.current);
     await this.restore();
   }
@@ -455,7 +498,7 @@ export class DockController {
   async saveAs(name: string): Promise<void> {
     const api = this.api;
     const clean = name.trim();
-    if (!api || !clean) return;
+    if (this.compact || !api || !clean) return;
     const taken = new Set([
       ...WORKSPACE_PRESETS.map((p) => p.id),
       ...this.custom.map((w) => w.id),
@@ -485,7 +528,7 @@ export class DockController {
 
   /** Makes the current arrangement what Reset returns to, for a user workspace. */
   async saveChanges(): Promise<void> {
-    if (presetById(this.current) || !this.api) return;
+    if (this.compact || presetById(this.current) || !this.api) return;
     this.base = this.api.toJSON();
     this.saveNow();
   }
@@ -536,6 +579,7 @@ export class DockController {
   private async restore(): Promise<void> {
     const api = this.api;
     if (!api) return;
+    const version = ++this.restoreVersion;
     if (this.custom.length === 0) {
       try {
         this.custom = (await this.options.workspaces.list()).filter(
@@ -545,6 +589,7 @@ export class DockController {
         this.options.onError(`Workspaces could not be listed: ${String(e)}`);
       }
     }
+    if (version !== this.restoreVersion) return;
     const wanted = this.current || this.options.currentId();
     this.current =
       presetById(wanted) || this.custom.some((w) => w.id === wanted)
@@ -559,6 +604,7 @@ export class DockController {
         `Saved workspace could not be read, using its starting layout: ${String(e)}`,
       );
     }
+    if (version !== this.restoreVersion) return;
     const stored = saved as StoredLayout | null;
     const preset = presetById(this.current);
     this.base = stored?.base && hasPanels(stored.base) ? stored.base : null;
@@ -569,20 +615,11 @@ export class DockController {
       stored &&
       hasPanels(stored.dockview) &&
       (!preset || stored.defaultVersion === preset.version);
-    if (fresh) {
-      try {
-        this.suppressSave = true;
-        api.fromJSON(stored.dockview);
-        this.syncOpen();
-        return;
-      } catch (e) {
-        this.options.onError(
-          `Saved workspace was damaged, using its starting layout: ${String(e)}`,
-        );
-      } finally {
-        this.suppressSave = false;
-      }
+    if (this.compact) {
+      this.buildSteps(COMPACT_LAYOUT);
+      return;
     }
+    if (fresh && this.loadLayout(stored.dockview)) return;
     if (preset) this.buildSteps(preset.steps);
     else if (this.base) {
       this.suppressSave = true;
@@ -595,6 +632,24 @@ export class DockController {
     } else this.buildSteps(DEFAULT_LAYOUT);
     // Store the rebuilt layout right away so the file matches what is shown.
     this.saveNow();
+  }
+
+  private loadLayout(layout: SerializedDockview): boolean {
+    const api = this.api;
+    if (!api) return false;
+    this.suppressSave = true;
+    try {
+      api.fromJSON(layout);
+      this.syncOpen();
+      return true;
+    } catch (e) {
+      this.options.onError(
+        `Saved workspace was damaged, using its starting layout: ${String(e)}`,
+      );
+      return false;
+    } finally {
+      this.suppressSave = false;
+    }
   }
 
   private buildSteps(steps: readonly LayoutStep[]): void {
@@ -658,7 +713,7 @@ export class DockController {
   }
 
   private scheduleSave(): void {
-    if (this.suppressSave || !this.api) return;
+    if (this.compact || this.suppressSave || !this.api) return;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
@@ -682,7 +737,7 @@ export class DockController {
       for (const group of api.groups) {
         live.add(group.id);
         const ids = group.panels.map((p) => (panelDef(p.id)?.id ?? p.id) as PanelId);
-        const m = groupMin(ids);
+        const m = this.compact ? { w: 0, h: 0 } : groupMin(ids);
         const key = `${m.w}x${m.h}`;
         if (this.appliedMinimums.get(group.id) === key) continue;
         this.appliedMinimums.set(group.id, key);
@@ -706,7 +761,7 @@ export class DockController {
     const api = this.api;
     // Never save an empty dock. It only happens while tearing down or
     // after a failed load, and would leave the next start blank.
-    if (!api || api.panels.length === 0 || !this.current) return;
+    if (this.compact || !api || api.panels.length === 0 || !this.current) return;
     const ws = this.currentWorkspace;
     const preset = presetById(ws.id);
     const layout: StoredLayout = {

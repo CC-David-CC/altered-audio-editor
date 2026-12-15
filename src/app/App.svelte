@@ -2266,7 +2266,10 @@
   let wsState: WorkspaceState = { current: "default", items: [] };
   /** The same list, for the workspace switcher in the title row. */
   let wsView = $state<WorkspaceState>({ current: "default", items: [] });
+  const compactViewport = inWebOS ? window.matchMedia("(max-width: 1100px)") : null;
+  let compactWorkspace = $state(compactViewport?.matches ?? false);
   const dock = new DockController({
+    compact: compactViewport?.matches ?? false,
     content,
     workspaces: { list: workspaceList, get: workspaceGet, put: workspacePut, remove: workspaceDelete },
     currentId: () => prefs.string(KEY_WORKSPACE, "default"),
@@ -4454,11 +4457,15 @@
           await dock.saveChanges();
           showNotice(`Saved "${dock.currentWorkspace.name}". Reset Workspace now returns to this arrangement.`);
         },
-        enabled: () => !dock.currentWorkspace.builtIn,
-        reason: () => "Built-in workspaces keep their own starting layout. Use Save as New Workspace.",
+        enabled: () => !compactWorkspace && !dock.currentWorkspace.builtIn,
+        reason: () => compactWorkspace
+          ? "Widen the Retake window to save the desktop workspace layout."
+          : "Built-in workspaces keep their own starting layout. Use Save as New Workspace.",
       }),
       actions.register({
         id: "window.workspace.save-as",
+        enabled: () => !compactWorkspace,
+        reason: () => "Widen the Retake window to save the desktop workspace layout.",
         run: async () => {
           const name = await promptText("Save as New Workspace", "Workspace name", `${dock.currentWorkspace.name} copy`);
           if (name) await dock.saveAs(name);
@@ -5358,6 +5365,15 @@
       .then((i) => (info = i))
       .catch((e: unknown) => (coreError = e instanceof Error ? e.message : String(e)));
     const offs = registerActions();
+    if (compactViewport) {
+      const resizeDock = () => {
+        compactWorkspace = compactViewport.matches;
+        actions.invalidate();
+        void dock.setCompact(compactWorkspace).catch(showError);
+      };
+      compactViewport.addEventListener("change", resizeDock);
+      offs.push(() => compactViewport.removeEventListener("change", resizeDock));
+    }
     offs.push(...registerWaveActions());
     offs.push(sessionHistory.subscribe(() => actions.invalidate()));
     offs.push(
@@ -5470,9 +5486,9 @@
   });
 </script>
 
-<div class="shell">
+<div class="shell" class:compact={compactWorkspace}>
   <header class="top">
-    <MenuBar menus={MENUS} {actions} {shortcutFor} onError={showError} popups={{ "fx.vst3": vst3Popup }} searches={{ Effects: effectsMenuSearch }} />
+    <MenuBar compact={compactWorkspace} menus={MENUS} {actions} {shortcutFor} onError={showError} popups={{ "fx.vst3": vst3Popup }} searches={{ Effects: effectsMenuSearch }} />
     <label class="wsswitch" title="Switch workspace">
       <span>Workspace</span>
       <select value={wsView.current} onchange={(e) => void dock.switchTo(e.currentTarget.value)}>
@@ -5480,7 +5496,7 @@
       </select>
     </label>
   </header>
-  <ToolStrip {actions} {shortcutFor} />
+  <ToolStrip compact={compactWorkspace} {actions} {shortcutFor} />
 
   <main class="body" bind:this={body}>
     <DockShell {dock} />
@@ -5865,6 +5881,15 @@
     display: grid;
     grid-template-rows: 24px auto 1fr var(--row-height);
     height: 100%;
+  }
+
+  .shell.compact {
+    grid-template-rows: auto auto minmax(0, 1fr) var(--row-height);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compact .wsswitch {
+    display: none;
   }
 
   .top {

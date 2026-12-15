@@ -48,6 +48,11 @@ export interface PanelDef {
   pending: string | null;
 }
 
+/** Put compact panels in the same tab group, even if the Editor was closed. */
+export function compactPlacement(first?: PanelId): Placement | null {
+  return first ? { reference: first, direction: "within" } : null;
+}
+
 const LEFT_TABS: Placement[] = [
   { reference: "voice-chain", direction: "within" },
   { reference: "batch-convert", direction: "within" },
@@ -238,6 +243,12 @@ export const DEFAULT_SIZES = {
 } as const;
 
 /** One step of building the Default layout. */
+export const COMPACT_LAYOUT: readonly LayoutStep[] = [
+  { id: "editor", placement: null },
+  { id: "files", placement: compactPlacement("editor"), inactive: true },
+  { id: "mixer", placement: compactPlacement("editor"), inactive: true },
+];
+
 export interface LayoutStep {
   id: PanelId;
   placement: Placement | null;
