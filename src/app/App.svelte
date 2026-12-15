@@ -5389,8 +5389,8 @@
         const savedSettings = prefs.raw(KEY_SETTINGS);
         settings.set(sanitizeSettings(savedSettings));
         applyAppSettings(settings.current, false);
-        // First run only: a short welcome. Later runs, and people who had settings saved before it existed, never see it.
-        if (welcomeDue(savedSettings)) welcomeOpen = true;
+        // WebOS opens ready to edit. Help keeps the guide available when people need it.
+        if (welcomeDue(savedSettings, inWebOS)) welcomeOpen = true;
         offs.push(startMetronome());
         // The weekly update check is off unless turned on in Settings > Privacy.
         const c = settings.current;

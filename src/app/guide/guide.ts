@@ -104,8 +104,9 @@ export function searchGuide(sections: readonly GuideSection[], query: string): G
   return sections.filter((s) => words.every((w) => s.text.includes(w)));
 }
 
-/** True when the first-run welcome should show: nothing was ever saved, or it was saved as not yet seen. */
-export function welcomeDue(saved: unknown): boolean {
+/** Shows the welcome on standalone first run. In WebOS the guide is available from Help. */
+export function welcomeDue(saved: unknown, inWebOS = false): boolean {
+  if (inWebOS) return false;
   if (saved === null || saved === undefined) return true;
   if (typeof saved !== "object") return false;
   return (saved as { welcomeSeen?: unknown }).welcomeSeen === false;

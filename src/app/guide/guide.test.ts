@@ -45,4 +45,10 @@ describe("welcomeDue", () => {
     expect(welcomeDue({ welcomeSeen: true })).toBe(false);
     expect(welcomeDue({ musicMode: true })).toBe(false);
   });
+
+  it("opens without a welcome in WebOS for fresh and existing preferences", () => {
+    for (const saved of [undefined, null, { welcomeSeen: false }, { welcomeSeen: true }, { musicMode: true }]) {
+      expect(welcomeDue(saved, true)).toBe(false);
+    }
+  });
 });
